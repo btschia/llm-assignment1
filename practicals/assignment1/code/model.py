@@ -21,6 +21,9 @@ class Config:
     heads: int = 4
     width: int = 128
     activation: str = "silu"
+    # "tied": output projection reuses the embedding matrix (baseline).
+    # "separate": the output projection has its own weight matrix (ablation).
+    output_weights: str = "tied"
 
     def __post_init__(self):
         if min(self.vocab_size, self.context, self.layers, self.heads, self.width) < 1:
@@ -29,6 +32,8 @@ class Config:
             raise ValueError("width must divide into heads with even head dimensions for RoPE")
         if self.activation not in ("silu", "gelu"):
             raise ValueError("Supported activations: silu, gelu")
+        if self.output_weights not in ("tied", "separate"):
+            raise ValueError("Supported output_weights: tied, separate")
 
 
 class Attention(nn.Module):
@@ -117,6 +122,15 @@ class GPT(nn.Module):
         for block in self.blocks:
             for projection in (block.attn.out, block.down):
                 nn.init.normal_(projection.weight, std=0.02 / math.sqrt(2 * config.layers))
+        # Ablation: a separate output projection. It is created after all other
+        # weights are initialised, inside fork_rng, so the global random state
+        # afterwards is unchanged: every shared weight starts exactly as in the
+        # tied baseline with the same seed. Same init scale as the embedding.
+        self.output = None
+        if config.output_weights == "separate":
+            with torch.random.fork_rng(devices=[]):
+                self.output = nn.Linear(config.width, config.vocab_size, bias=False)
+                nn.init.normal_(self.output.weight, std=0.02)
 
     def forward(self, ids, targets=None):
         """TODO 3: token IDs -> logits and optional next-token loss.
@@ -141,8 +155,12 @@ class GPT(nn.Module):
             x = block(x, self.cos, self.sin)
         x = self.norm(x)
 
-        # 3. Tied output projection: [B, T, C] @ [C, V] -> [B, T, V]
-        logits = x @ self.embedding.weight.T
+        # 3. Output projection: [B, T, C] -> [B, T, V]
+        #    tied (baseline): reuse the embedding matrix; separate: own matrix.
+        if self.output is None:
+            logits = x @ self.embedding.weight.T
+        else:
+            logits = self.output(x)
 
         # 4. Optional mean cross-entropy in float32, skipping -100 targets
         loss = None

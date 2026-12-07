@@ -99,3 +99,51 @@ def test_train_step_returns_unclipped_norm_and_applies_clipped_update():
     for p_old, p_new, g in zip(old, model.parameters(), grads):
         assert torch.allclose(p_new.detach(), p_old - lr * scale * g, atol=1e-5), \
             "parameters were not updated by the clipped gradient"
+
+
+def test_separate_output_weights_ablation():
+    """Modification: separate (untied) output projection vs. tied baseline.
+
+    With the same seed, every shared weight must start identical to the tied
+    model; the only difference is one extra [vocab, width] matrix. Training the
+    separate model must update the output matrix and leave it independent of
+    the embedding (no hidden tying).
+    """
+    kwargs = dict(vocab_size=32, context=8, layers=1, heads=2, width=16)
+    torch.manual_seed(0)
+    tied = GPT(Config(**kwargs))
+    torch.manual_seed(0)
+    separate = GPT(Config(**kwargs, output_weights="separate"))
+
+    # Default stays tied: no extra parameters, logits use the embedding matrix.
+    assert tied.output is None and Config(vocab_size=32).output_weights == "tied"
+    # Exactly one extra matrix of vocab x width parameters.
+    count = lambda m: sum(p.numel() for p in m.parameters())
+    assert count(separate) - count(tied) == 32 * 16
+    # Every shared weight starts identical to the baseline (init not shifted).
+    tied_state = tied.state_dict()
+    for name, value in separate.state_dict().items():
+        if name != "output.weight":
+            assert torch.equal(value, tied_state[name]), f"{name} differs from baseline init"
+    # The new matrix is its own tensor, not the embedding.
+    assert separate.output.weight.data_ptr() != separate.embedding.weight.data_ptr()
+    assert not torch.equal(separate.output.weight, separate.embedding.weight)
+
+    # Logits come from the separate matrix: changing it changes the logits.
+    ids = torch.randint(32, (2, 8))
+    with torch.no_grad():
+        before, _ = separate(ids)
+        separate.output.weight.mul_(2.0)
+        after, _ = separate(ids)
+    assert torch.allclose(after, 2.0 * before, atol=1e-5)
+
+    # One update changes the output matrix and the embedding independently.
+    embedding_before = separate.embedding.weight.detach().clone()
+    output_before = separate.output.weight.detach().clone()
+    x, y = make_targets(torch.randint(32, (2, 9)))
+    optimizer = torch.optim.SGD(separate.parameters(), lr=0.1)
+    train_step(separate, optimizer, x, y, nullcontext())
+    output_delta = separate.output.weight.detach() - output_before
+    embedding_delta = separate.embedding.weight.detach() - embedding_before
+    assert output_delta.abs().sum() > 0 and embedding_delta.abs().sum() > 0
+    assert not torch.allclose(output_delta, embedding_delta)
