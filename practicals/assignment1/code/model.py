@@ -47,7 +47,31 @@ class Attention(nn.Module):
         cos/sin contain positions up to the configured maximum context.
         See assignment.md for exact shapes, scaling and mask direction.
         """
-        raise NotImplementedError("TODO 1: Attention.forward")
+        B, T, C = x.shape
+        H = self.heads
+        D = C // H
+
+        # 1-2. Project to Q, K, V and split into heads: [B, T, C] -> [B, H, T, D]
+        q, k, v = self.qkv(x).split(C, dim=-1)
+        q, k, v = (t.view(B, T, H, D).transpose(1, 2) for t in (q, k, v))
+
+        # 3. Rotary positions on Q and K (first T rows broadcast over B and H)
+        q = rotate(q, cos[:T], sin[:T])
+        k = rotate(k, cos[:T], sin[:T])
+
+        # 4. Scaled scores: [B, H, T, T]
+        scores = q @ k.transpose(-2, -1) / math.sqrt(D)
+
+        # 5. Causal mask: position i may only see j <= i
+        future = torch.triu(torch.ones(T, T, dtype=torch.bool, device=x.device), diagonal=1)
+        scores = scores.masked_fill(future, float("-inf"))
+
+        # 6. Softmax in float32, then back to the values' dtype
+        weights = F.softmax(scores.float(), dim=-1).to(v.dtype)
+
+        # 7-8. Combine values, merge heads, output projection
+        y = (weights @ v).transpose(1, 2).contiguous().view(B, T, C) #TODO: reshape(B,T,C) in example
+        return self.out(y)
 
 
 class Block(nn.Module):
@@ -68,7 +92,10 @@ class Block(nn.Module):
         Use self.activation to select silu (baseline) or gelu (easy variant).
         See assignment.md for the gated feed-forward equation.
         """
-        raise NotImplementedError("TODO 2: Block.forward")
+        activation = F.silu if self.activation == "silu" else F.gelu
+        x = x + self.attn(self.attn_norm(x), cos, sin)
+        h = self.ffn_norm(x)
+        return x + self.down(activation(self.gate(h)) * self.up(h))
 
 
 class GPT(nn.Module):
@@ -100,7 +127,29 @@ class GPT(nn.Module):
         Use the blocks, final RMSNorm and tied embedding/output weights.
         The caller already shifts the targets; do not shift them again.
         """
-        raise NotImplementedError("TODO 3: GPT.forward")
+        if ids.ndim != 2:
+            raise ValueError(f"ids must be [B, T], got shape {tuple(ids.shape)}")
+        T = ids.shape[1]
+        if not 1 <= T <= self.config.context:
+            raise ValueError(f"sequence length {T} outside 1..{self.config.context}")
+
+        # 1. Embed: [B, T] -> [B, T, C]
+        x = self.embedding(ids)
+
+        # 2. Transformer blocks, then final RMSNorm
+        for block in self.blocks:
+            x = block(x, self.cos, self.sin)
+        x = self.norm(x)
+
+        # 3. Tied output projection: [B, T, C] @ [C, V] -> [B, T, V]
+        logits = x @ self.embedding.weight.T
+
+        # 4. Optional mean cross-entropy in float32, skipping -100 targets
+        loss = None
+        if targets is not None:
+            loss = F.cross_entropy(logits.float().view(-1, logits.shape[-1]),
+                                   targets.reshape(-1), ignore_index=-100)
+        return logits, loss
 
     @torch.no_grad()
     def generate(self, ids, count, temperature=0.8, top_k=40, stop=None):
