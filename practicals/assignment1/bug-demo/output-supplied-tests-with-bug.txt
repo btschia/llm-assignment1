@@ -1,0 +1,11 @@
+$ python -m pytest tests/test_interfaces.py tests/test_bpe_interfaces.py
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: /tmp/a1-bugdemo-save
+plugins: anyio-4.16.0
+collected 4 items
+
+tests/test_interfaces.py ...                                             [ 75%]
+tests/test_bpe_interfaces.py .                                           [100%]
+
+============================== 4 passed in 5.26s ===============================

@@ -1,0 +1,10 @@
+$ python -m pytest tests/test_student.py::test_future_tokens_do_not_change_past_logits
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+rootdir: /tmp/a1-bugdemo-save
+plugins: anyio-4.16.0
+collected 1 item
+
+tests/test_student.py .                                                  [100%]
+
+============================== 1 passed in 1.20s ===============================

@@ -1,0 +1,11 @@
+--- a/code/model.py
++++ b/code/model.py
+@@ -68,7 +68,7 @@
+         scores = q @ k.transpose(-2, -1) / math.sqrt(D)
+ 
+         # 5. Causal mask: position i may only see j <= i
+-        future = torch.triu(torch.ones(T, T, dtype=torch.bool, device=x.device), diagonal=1)
++        future = torch.tril(torch.ones(T, T, dtype=torch.bool, device=x.device), diagonal=-1)
+         scores = scores.masked_fill(future, float("-inf"))
+ 
+         # 6. Softmax in float32, then back to the values' dtype

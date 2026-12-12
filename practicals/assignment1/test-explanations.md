@@ -131,6 +131,16 @@ separate-weights modification is correct.
 
 ## Bug demonstration (test 1)
 
+The complete, unedited files are in [`bug-demo/`](bug-demo/):
+- [`bug.diff`](bug-demo/bug.diff): the bug's code change;
+- [`output-with-bug.txt`](bug-demo/output-with-bug.txt): the failing test;
+- [`output-supplied-tests-with-bug.txt`](bug-demo/output-supplied-tests-with-bug.txt):
+  the supplied tests, which still pass with the bug;
+- [`output-after-fix.txt`](bug-demo/output-after-fix.txt): the passing test after the fix.
+
+The corrected code is the submitted [`code/model.py`](code/model.py). The bug was
+introduced in a temporary copy of the code. Below are excerpts.
+
 **The bug.** The causal mask points the wrong way: it hides the *past* and lets every
 position see the *future*.
 
@@ -149,7 +159,7 @@ position see the *future*.
 The 4 supplied tests still pass with this bug (`4 passed`): shapes and a finite loss
 are unaffected.
 
-**Output with the bug:**
+**Output with the bug** (excerpt; tensor printout omitted):
 
 ```
 $ python -m pytest tests/test_student.py::test_future_tokens_do_not_change_past_logits
@@ -158,7 +168,7 @@ E               AssertionError: cut k=1: earlier positions changed when only lat
 E               assert False
 tests/test_student.py:41: AssertionError
 FAILED tests/test_student.py::test_future_tokens_do_not_change_past_logits - ...
-============================== 1 failed in 0.91s ===============================
+============================== 1 failed in 2.49s ===============================
 ```
 
 The test fails at the very first cut (*k* = 1): position 0 already sees the future.
@@ -179,5 +189,5 @@ E               AssertionError: cut k=3: earlier positions changed when only lat
 ```
 $ python -m pytest tests/test_student.py::test_future_tokens_do_not_change_past_logits
 tests/test_student.py .                                                  [100%]
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 1.20s ===============================
 ```
