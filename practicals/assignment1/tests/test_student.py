@@ -20,25 +20,28 @@ torch.set_num_threads(2)
 def test_future_tokens_do_not_change_past_logits():
     """Causal masking: logits at position i may depend only on tokens 0..i.
 
-    Changing tokens from position k onward must leave logits at positions < k
-    exactly unchanged, while logits from k onward should change (so the test
-    cannot pass merely because the model ignores its input).
+    For every cut point k = 1..T-1: changing tokens from position k onward must
+    leave logits at positions < k exactly unchanged, while logits from k onward
+    should change (so the test cannot pass merely because the model ignores its
+    input). Any leak "position i sees a later position j" is caught by the cut
+    k = i + 1, so looping over all k covers every pair of positions.
     """
     torch.manual_seed(0)
-    model = GPT(Config(vocab_size=32, context=8, layers=2, heads=2, width=16)).eval()
-    ids = torch.randint(32, (2, 8))
-    k = 5
-    changed = ids.clone()
-    changed[:, k:] = (changed[:, k:] + 1) % 32  # every future token is different
+    T = 8
+    model = GPT(Config(vocab_size=32, context=T, layers=2, heads=2, width=16)).eval()
+    ids = torch.randint(32, (2, T))
 
     with torch.no_grad():
         before, _ = model(ids)
-        after, _ = model(changed)
+        for k in range(1, T):
+            changed = ids.clone()
+            changed[:, k:] = (changed[:, k:] + 1) % 32  # every token from k on is different
+            after, _ = model(changed)
 
-    assert torch.allclose(before[:, :k], after[:, :k], atol=1e-6), \
-        "earlier positions changed when only later tokens changed: future leaks into the past"
-    assert not torch.allclose(before[:, k:], after[:, k:], atol=1e-6), \
-        "later positions did not react to their own tokens"
+            assert torch.allclose(before[:, :k], after[:, :k], atol=1e-6), \
+                f"cut k={k}: earlier positions changed when only later tokens changed: future leaks into the past"
+            assert not torch.allclose(before[:, k:], after[:, k:], atol=1e-6), \
+                f"cut k={k}: later positions did not react to their own tokens"
 
 
 def test_targets_are_next_tokens_in_order():

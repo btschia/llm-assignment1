@@ -6,3 +6,6 @@ practicals/runs/
 practicals/logs/
 practicals/submissions/
 *.pt
+
+# Word lock files
+~$*

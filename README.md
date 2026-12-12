@@ -1,3 +1,78 @@
+# Assignment 1 submission
+
+A small decoder-only GPT trained on about 500 M tokens. The baseline uses tied input/output weights; the modification gives the output projection **separate weights**.
+
+## Models on Hugging Face
+
+| | |
+|---|---|
+| Repository | https://huggingface.co/btschia/llm-assignment1 |
+| Revision (full ID) | `1470bd87ee36b037fac406edb4e98efc7c73de49` |
+| Upload receipt | [`practicals/assignment1/a1-receipt.json`](practicals/assignment1/a1-receipt.json) |
+
+The repository contains `baseline/` (SiLU, tied weights) and `variant/` (SiLU, separate output weights). Each holds the checkpoint, tokenizer, settings, logs and the source code it was trained with.
+
+| Run | Parameters | Best val bits per byte |
+|---|---|---|
+| Baseline | 27,795,968 | 1.3446 |
+| Variant: separate output weights | 29,893,120 | 1.3516 |
+
+## Files
+
+| What | Where |
+|---|---|
+| Report (two pages) | [`report.pdf`](practicals/assignment1/report.pdf) ([`.docx`](practicals/assignment1/report.docx)) |
+| Implemented functions | [`model.py`](practicals/assignment1/code/model.py) (attention, block, forward pass, `output_weights` option), [`train.py`](practicals/assignment1/code/train.py) (targets, training step) |
+| New command-line option | [`helpers/infrastructure.py`](practicals/assignment1/code/helpers/infrastructure.py) (`--output-weights tied\|separate`, default `tied`) |
+| Tests | [`tests/test_student.py`](practicals/assignment1/tests/test_student.py) |
+| Test explanations and bug demonstration | [`test-explanations.md`](practicals/assignment1/test-explanations.md) |
+| Configurations and job script | [`configs/`](practicals/assignment1/configs), [`train.sbatch`](practicals/assignment1/train.sbatch) |
+
+## How to run
+
+Set up the environment as in [`practicals/setup.md`](practicals/setup.md). Run everything from `practicals/` with `.venv` active.
+
+```sh
+uv pip install -r assignment1/code/requirements.txt
+
+# Data: download, split (1 % validation, seed 0), tokenizer (4,096 tokens), token files
+hf download idealab-cs2/fundamentals-of-llms-training-data training-data.txt source.json \
+  --repo-type dataset --revision 9624da983649aa6c90f4dbb260b2b9c87de5350c --local-dir data/raw
+python assignment1/code/tools.py split-data --input data/raw/training-data.txt \
+  --out data/a1/splits --val-fraction 0.01 --seed 0
+python assignment1/code/tools.py train-tokenizer --input data/a1/splits/train.txt \
+  --out data/a1/tokenizer --vocab-size 4096
+python assignment1/code/tools.py prepare \
+  --input data/a1/splits/laptop-train.txt --val-input data/a1/splits/laptop-val.txt \
+  --out data/a1/laptop --tokenizer data/a1/tokenizer/tokenizer.json
+python assignment1/code/tools.py prepare \
+  --input data/a1/splits/train.txt --val-input data/a1/splits/val.txt \
+  --out data/a1/final --tokenizer data/a1/tokenizer/tokenizer.json
+
+# Tests
+python -m pytest assignment1/tests -q
+
+# Laptop check (CPU)
+python assignment1/code/train.py --config assignment1/configs/laptop.json \
+  --data data/a1/laptop --out runs/laptop-baseline --device cpu
+python assignment1/code/train.py --config assignment1/configs/laptop.json \
+  --data data/a1/laptop --out runs/laptop-separate --device cpu --output-weights separate
+
+# Final runs on GSC1 (one RTX 2080 Ti each, final.json: 30,518 steps = 500,006,912 tokens)
+mkdir -p logs
+sbatch assignment1/train.sbatch data/a1/final runs/a1-baseline
+sbatch assignment1/train.sbatch data/a1/final runs/a1-separate --output-weights separate
+
+# Plots, packaging and upload
+python assignment1/code/tools.py plot-runs runs/a1-baseline runs/a1-separate --out comparison.png
+python assignment1/code/tools.py submission package --baseline runs/a1-baseline \
+  --variant runs/a1-separate --tests assignment1/tests/test_student.py --out submissions/a1
+python assignment1/code/tools.py submission upload submissions/a1 \
+  --repo-id btschia/llm-assignment1 --receipt submissions/a1-receipt.json
+```
+
+---
+
 # Fundamentals of LLMs
 
 Winter semester 2026/27 · Uni Graz · [Course registration](https://online.uni-graz.at/kfu_online/wbLv.wbShowLVDetail?pStpSpNr=1005778&pSpracheNr=1) · [Course page](https://cs2.uni-graz.at/teaching/fundamentals-of-llms/)
