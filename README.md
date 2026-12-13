@@ -22,6 +22,7 @@ The repository contains `baseline/` (SiLU, tied weights) and `variant/` (SiLU, s
 | What | Where |
 |---|---|
 | Report (two pages) | [`report.pdf`](practicals/assignment1/report.pdf) |
+| Full `plot-runs` output (training loss, validation loss, validation bits per byte, gradient norm) | [`comparison.png`](practicals/assignment1/comparison.png) |
 | Implemented functions | [`model.py`](practicals/assignment1/code/model.py) (attention, block, forward pass, `output_weights` option), [`train.py`](practicals/assignment1/code/train.py) (targets, training step) |
 | New command-line option | [`helpers/infrastructure.py`](practicals/assignment1/code/helpers/infrastructure.py) (`--output-weights tied\|separate`, default `tied`) |
 | Tests | [`tests/test_student.py`](practicals/assignment1/tests/test_student.py) |
