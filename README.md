@@ -64,7 +64,8 @@ mkdir -p logs
 sbatch assignment1/train.sbatch data/a1/final runs/a1-baseline
 sbatch assignment1/train.sbatch data/a1/final runs/a1-separate --output-weights separate
 
-# Plots, packaging and upload
+# Plots, packaging and upload (as run for this submission; to repeat the upload,
+# use your own Hugging Face account and a new repository name)
 python assignment1/code/tools.py plot-runs runs/a1-baseline runs/a1-separate --out comparison.png
 python assignment1/code/tools.py submission package --baseline runs/a1-baseline \
   --variant runs/a1-separate --tests assignment1/tests/test_student.py --out submissions/a1
