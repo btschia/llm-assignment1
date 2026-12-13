@@ -9,3 +9,6 @@ practicals/submissions/
 
 # Word lock files
 ~$*
+
+# Editable report source (only the PDF is submitted)
+practicals/assignment1/report.docx
