@@ -25,7 +25,7 @@ The repository contains `baseline/` (SiLU, tied weights) and `variant/` (SiLU, s
 | Implemented functions | [`model.py`](practicals/assignment1/code/model.py) (attention, block, forward pass, `output_weights` option), [`train.py`](practicals/assignment1/code/train.py) (targets, training step) |
 | New command-line option | [`helpers/infrastructure.py`](practicals/assignment1/code/helpers/infrastructure.py) (`--output-weights tied\|separate`, default `tied`) |
 | Tests | [`tests/test_student.py`](practicals/assignment1/tests/test_student.py) |
-| Test explanations and bug demonstration | [`test-explanations.pdf`](practicals/assignment1/test-explanations.pdf) ([`.docx`](practicals/assignment1/test-explanations.docx), [`.md`](practicals/assignment1/test-explanations.md)), full outputs in [`bug-demo/`](practicals/assignment1/bug-demo) |
+| Test explanations and bug demonstration | [`test-explanations.pdf`](practicals/assignment1/test-explanations.pdf) ([`.md`](practicals/assignment1/test-explanations.md)), full outputs in [`bug-demo/`](practicals/assignment1/bug-demo) |
 | Configurations and job script | [`configs/`](practicals/assignment1/configs), [`train.sbatch`](practicals/assignment1/train.sbatch) |
 
 ## How to run
